@@ -258,7 +258,9 @@
           const section = child(pp, "sectPr");
           if (section) output.push({ section });
         } else if (n.localName === "tbl") {
-          const rows = children(n).filter((r) => r.localName === "tr").map((r) => `<tr>${children(r).filter((c) => c.localName === "tc").map((c) => `<td>${blocks(c).filter((b) => b.html).map(renderBlock).join("")}</td>`).join("")}</tr>`).join("");
+          // 横に結合したマス目は、いくつ分かを残す。縦の結合の続きは、空のマス目になる。
+          const open = (c) => { const span = Number(attr(child(child(c, "tcPr"), "gridSpan"), "val")); return span > 1 ? `<td colspan="${span}">` : "<td>"; };
+          const rows = children(n).filter((r) => r.localName === "tr").map((r) => `<tr>${children(r).filter((c) => c.localName === "tc").map((c) => `${open(c)}${blocks(c).filter((b) => b.html).map(renderBlock).join("")}</td>`).join("")}</tr>`).join("");
           output.push({ type: "table", html: rows });
         } else if (n.localName === "sdt") {
           if (child(child(n, "sdtPr"), "dataBinding")) note("dataBinding");

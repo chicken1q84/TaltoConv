@@ -148,23 +148,35 @@
 
   /**
    * 書式付きの貼り付けを書式の情報として使うかを決めます。
-   * 見出し・太字などの書式がHTMLにあり、文字の側が Markdown などの記法に見えないときだけ使います。
+   * 見出し・太字などの書式がHTMLにあり、文字の側が Markdown などの記法に見えないときに使います。
    * （エディタから Markdown の原稿をコピーすると、色付けのHTMLが付くことがあるため。その場合は文字を記法として読む）
+   * 見出しを付けた Word・Googleドキュメントの文章だけは、記法に見える文字があっても使います。
    */
   function shouldUseRichPaste(html, text) {
+    // 本文や関係のない属性に同じ文字があっても間違えないよう、HTMLを読み取って、要素と style で確かめます。
+    const page = new DOMParser().parseFromString(html, "text/html");
+    const has = (selector) => Boolean(page.querySelector(selector));
+    const styled = (pattern) => Array.from(page.querySelectorAll("[style]")).some((element) => pattern.test(element.getAttribute("style")));
+    const google = has('[id^="docs-internal-guid"]');
+    const word = has('[style*="mso-"], [class^="Mso"]');
+    // 見出しを付けた Word・Googleドキュメントの文章は、本文に記法のような文字（[[…]]・**…** など）があっても書式付きとして読みます。
+    // 1か所あるだけで、文書全体の見出しと太字を捨てないためです。見出しを記法（# 見出し、[chapter:…]）で書いた原稿は、下の判定に進みます。
+    const headings = "h1,h2,h3,h4,h5,h6";
+    if ((google || word) && has(headings) && !/^ {0,3}#{1,6}[ \t]+\S|^[^\S\n]*\[(?:chapter:[^\]\n]+|newpage)\]/m.test(text)) return true;
     // Googleドキュメントは、書式が無くても全体を <b id="docs-internal-guid-…"> で包みます。これは書式に数えません。
-    const google = /docs-internal-guid/.test(html);
-    const tags = /<(?:h[1-6]|strong|b(?![^>]*docs-internal-guid)|em|i|u|s|del|strike|blockquote|ul|ol|li|table)[\s>]|mso-list:\s*ignore/i.test(html)
-      // Wordの文書は、ルビ・傍点・画像・リンクだけでも書式に数えます。文字の側には入らず、黙って消えてしまうためです。
-      || (/<[^>]*\bmso-/i.test(html) && /<(?:ruby|img)[\s>]|<a\s[^>]*\bhref=|font-emphasize:\s*(?!none)\w/i.test(html));
-    const styles = /font-weight:\s*(?:bold|[6-9]00)|text-decoration[^;"']*underline|font-style:\s*italic/i.test(html);
+    const tags = has(`${headings},strong,b:not([id^="docs-internal-guid"]),em,i,u,s,del,strike,blockquote,ul,ol,li,table`)
+      // Wordの文書は、リストの記号・ルビ・傍点・画像・リンクだけでも書式に数えます。文字の側には入らず、黙って消えてしまうためです。
+      || (word && (has("ruby,img,a[href]") || styled(/mso-list:\s*ignore|font-emphasize:\s*(?!none)\w/i)));
+    const styles = styled(/font-weight:\s*(?:bold|[6-9]00)|text-decoration[^;]{0,60}underline|font-style:\s*italic/i);
     if (!google && !tags && !styles) return false;
     // Wordなどの文書のリストは、文字の側では「1.（タブ）項目」のように番号や記号が行頭に入ります。
     // これを Markdown と読むと見出しや太字まで消えるため、文書からのコピーでは行頭の番号と記号を判定に使いません（「- [ ]」は使う）。
+    // 場面の区切りに打った「* * *」だけの行も、同じ理由で外します。
     // コードとして表示している画面（エディタなど）からのコピーは、太字などのタグがあっても文書とみなしません。
-    const code = !google && /<pre[\s>]|white-space:\s*pre(?!-)/i.test(html);
+    const code = !google && (has("pre") || styled(/white-space:\s*pre(?!-)/i));
     const fromDocument = (tags && !code) || (google && styles);
-    return detectFormat(fromDocument ? text.replace(/^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(?![ \t]|\[[ xX]\])/gm, "") : text) === "text";
+    const plain = fromDocument ? text.replace(/^[ \t]*([-*+])(?:[ \t]+\1)+[ \t]*$/gm, "").replace(/^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(?![ \t]|\[[ xX]\])/gm, "") : text;
+    return detectFormat(plain) === "text";
   }
 
   // ===== 3. 形式別のサンプル原稿 =====

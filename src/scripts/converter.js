@@ -976,12 +976,15 @@
     let title = options.title || "";
     let firstTitleHeadingConsumed = false;
     let italicNoteBlocks = 0;
+    let innerLinks = 0;
     const dropped = new Set();
 
     // 実行・埋め込み・入力用の要素は、文章ではないため中身ごと除外します。
     // svg/video/audio/canvas の内側のテキストは代替説明であり本文ではありません。
     const droppedTags = ["script", "style", "iframe", "object", "embed", "form", "input", "button", "svg", "video", "audio", "canvas", "noscript"];
     const blockTagPattern = /^(h[1-6]|p|div|blockquote|ul|ol|table|pre|section|article|main|img|hr)$/i;
+    // 段落のほかに、画面で前後と分かれて見える要素です（リストの項目、用語の一覧、表の中の表の行など）。
+    const ownLinePattern = /^(?:address|aside|caption|center|dd|details|dl|dt|fieldset|figcaption|figure|footer|header|hgroup|legend|li|nav|summary|tbody|tfoot|thead|tr)$/i;
     // 行内の要素の中にブロック要素がある場合の判定に使います（img は行内の画像なので含めません）。
     const nestedBlockSelector = "h1,h2,h3,h4,h5,h6,p,div,blockquote,ul,ol,table,pre,section,article,main,hr";
     const standard = isStandard(options);
@@ -993,6 +996,14 @@
       readWordLists(document, listMarker);
     }
     adoptListChildren(document);
+    const fromGoogle = Boolean(document.querySelector('[id^="docs-internal-guid"]'));
+    // Googleドキュメントのチェックリストは、四角の絵と aria-checked で渡されます。Markdownのタスクと同じ文字にします。
+    if (fromGoogle) for (const item of document.querySelectorAll('li[role="checkbox"]')) {
+      item.querySelector(":scope > img")?.remove();
+      (item.querySelector(":scope > p") || item).prepend(item.getAttribute("aria-checked") === "true" ? "☑ " : "□ ");
+    }
+    /** ホスト名などを見るために、URLとして読みます。読めない文字（相対パスなど）は null です。 */
+    const urlOf = (value) => { try { return new URL(value); } catch { return null; } };
 
     /**
      * CSSの太さ指定を「太字」「太字を打ち消す」「指定なし」に分けます。
@@ -1007,7 +1018,43 @@
       return "";
     };
 
-    const inline = (node) => {
+    /**
+     * 前後の改行と空白を除きます。空白だけの中身は空にします。
+     * 頭の全角スペースと &nbsp; は、段落の字下げに使う原稿の文字なので残します。
+     */
+    const trimEdges = (html) => {
+      if (!html.replace(/<[^>]*>/g, "").trim()) return "";
+      let text = html.replace(/^(?:[ \t\r\n\f]|<br>)+/, "").trimEnd();
+      while (text.endsWith("<br>")) text = text.slice(0, -4).trimEnd();
+      return text;
+    };
+
+    /**
+     * 子を順に読んでつなぎます。段落など（ブロック要素）が並ぶときは、間に gap を入れます。
+     * 入れないと、表のマス目や引用の中で、前後の段落が1つの文につながってしまいます。空の段落は詰めます。
+     */
+    const joinNodes = (nodes, gap) => {
+      const parts = [""];
+      let blocksInside = 0;
+      for (const node of nodes) {
+        const html = inline(node, gap);
+        if (node.nodeType === 1 && node.tagName !== "IMG" && (blockTagPattern.test(node.tagName) || ownLinePattern.test(node.tagName))) {
+          blocksInside += 1;
+          parts.push(html, "");
+        } else parts[parts.length - 1] += html;
+      }
+      const filled = parts.map(trimEdges).filter(Boolean);
+      return blocksInside && filled.length > 1 ? filled.join(gap) : parts.join("");
+    };
+
+    /** リストの中での順番（0から）。項目が多くても遅くならないよう、リストごとに1回だけ数えます。 */
+    const itemIndexes = new Map();
+    const itemIndex = (item) => {
+      if (!itemIndexes.has(item)) Array.from(item.parentElement.children).forEach((child, index) => itemIndexes.set(child, index));
+      return itemIndexes.get(item);
+    };
+
+    const inline = (node, gap = "<br>") => {
       if (node.nodeType === 3) return escapeHtml(fromWord ? node.nodeValue.replace(/[ \t\r\n\f]+/g, " ") : node.nodeValue || "");
       if (node.nodeType !== 1) return "";
       const tag = node.tagName.toLowerCase();
@@ -1018,12 +1065,18 @@
       if (tag === "br") return "<br>";
       if (tag === "img") {
         const alt = node.getAttribute("alt") || "名称なし";
-        // 文書に埋め込まれた画像は、srcが長い符号やこのPCの中の場所になるため、.docx を開いたときと同じ言葉にします。
-        const imageSource = (node.getAttribute("src") || "参照先なし").replace(/^\s*(?:data|file):[\s\S]*$/i, "文書内の画像");
+        const src = node.getAttribute("src") || "参照先なし";
+        // 文書に埋め込まれた画像は、srcが長い符号・このPCの中の場所・Googleの一時的なURLになるため、.docx を開いたときと同じ言葉にします。
+        const host = (fromGoogle && urlOf(src)?.hostname) || "";
+        const embedded = /^\s*(?:data|file):/i.test(src) || host === "docs.google.com" || host.endsWith(".googleusercontent.com");
+        const imageSource = embedded ? "文書内の画像" : src;
         images.push({ alt, source: imageSource });
         return `【画像：${escapeHtml(alt)}｜${escapeHtml(imageSource)}】`;
       }
-      const children = Array.from(node.childNodes).map(inline).join("");
+      // 表の中の表の行は、外の表と同じ「｜」で区切ります。
+      if (tag === "tr") return Array.from(node.cells, (cell) => inline(cell, node.cells.length > 1 ? " " : gap)).join(" ｜ ");
+      // 行と行の間の改行や空白は、画面に出ない文字なので読みません。
+      const children = joinNodes(/^(?:table|thead|tbody|tfoot)$/.test(tag) ? node.children : node.childNodes, gap);
       const style = node.style || {};
       const weight = weightOf(style);
       const decoration = `${style.textDecoration || ""} ${style.textDecorationLine || ""}`;
@@ -1038,9 +1091,22 @@
       if (tag === "code") return standard ? `<code>${children}</code>` : children;
       if (tag === "a") {
         const href = node.getAttribute("href");
-        // Wordの文書の中だけで働くリンク（しおり・目次）は、文字だけを残します。
+        // 文書の中だけで働くリンク（しおり・目次）は、文字だけを残します。
         if (fromWord && href?.startsWith("#")) return children;
+        // Googleドキュメントは、これを原稿そのもののURLで渡します。残すと、共有中の原稿の場所が本文に出てしまいます。
+        // 別の文書の見出しへのリンクとは区別できないため、件数を変換メモに出します。
+        const url = fromGoogle ? urlOf(href) : null;
+        if (url?.hostname === "docs.google.com" && url.pathname.startsWith("/document/") && /^#(?:heading|bookmark)=/.test(url.hash)) {
+          innerLinks += 1;
+          return children.replace(/<\/?u>/g, "");
+        }
         return href ? linkMarkup(children, escapeHtml(href), options) : children;
+      }
+      // 表のマス目や引用の中のリスト（TALTO用）。項目の頭に、ふつうのリストと同じ記号か番号を付けます。
+      if (tag === "li" && !standard) {
+        const list = node.parentElement;
+        const prefix = list.tagName === "OL" ? `${listStart(list) + itemIndex(node)}. ` : listMarker;
+        return listItemContent(prefix, children, options);
       }
       if (tag === "span") {
         let result = children;
@@ -1058,7 +1124,7 @@
 
     /** Wordの改行のなごりの空白を、行の頭と終わりから除きます。ほかのHTMLはそのまま返します。 */
     const trimLines = (html) => fromWord ? html.replace(/ *<br> */g, "<br>").replace(/^ +| +$/g, "") : html;
-    const contentOf = (nodes) => trimLines(Array.from(nodes).map(inline).join(""));
+    const contentOf = (nodes, gap = "<br>") => trimLines(joinNodes(nodes, gap));
     const listStart = (element) => /^\d+$/.test(element.getAttribute("start") || "") ? Number(element.getAttribute("start")) : 1;
 
     /**
@@ -1076,11 +1142,13 @@
           continue;
         }
         const html = inline(child);
-        if (child.nodeType === 1 && blockTagPattern.test(child.tagName)) {
-          if (!html.trim()) continue;
-          if (output.trim()) output += "<br>";
-          output += html;
-          afterBlock = true;
+        if (child.nodeType === 1 && (blockTagPattern.test(child.tagName) || ownLinePattern.test(child.tagName))) {
+          const block = trimEdges(html);
+          if (output.trim() && (block || html.includes("<br>"))) output += "<br>"; // 改行だけの段落は、空行1つになります。
+          output += block;
+          if (block) afterBlock = true;
+        } else if (afterBlock && tag === "br") {
+          output += html; // 段落の間の空行。次の段落の前にも <br> が入るので、ここでは1つだけ足します。
         } else if (html.trim()) {
           if (afterBlock) output += "<br>";
           output += html;
@@ -1089,7 +1157,7 @@
           output += html;
         }
       }
-      return trimLines(output).replace(/^(?:\s|<br>)+|(?:\s|<br>)+$/g, "");
+      return trimEdges(trimLines(output));
     };
 
     /** 汎用モード：ul / ol を、項目の書式と入れ子を保ったリストにします。 */
@@ -1135,7 +1203,7 @@
     const addContainerChildren = (container) => {
       let run = [];
       const flushRun = () => {
-        const content = contentOf(run).replace(/^(?:\s|<br>)+|(?:\s|<br>)+$/g, "");
+        const content = trimEdges(contentOf(run));
         run = [];
         if (content) blocks.push(`<p>${bodyContent(content, options)}</p>`);
       };
@@ -1148,8 +1216,8 @@
           // 包みを外して中身を容器として読みます。1つの段落へつぶさないためです。
           flushRun();
           addContainerChildren(child);
-        } else if (child.nodeType === 1 || (child.nodeType === 3 && child.nodeValue.trim())) {
-          run.push(child);
+        } else if (child.nodeType === 1 || child.nodeType === 3) {
+          run.push(child); // 空白だけの文字も、字下げや単語の区切りなので入れます。空白だけのまとまりは、flushRun で除かれます。
         }
       }
       flushRun();
@@ -1198,14 +1266,33 @@
         blocks.push(renderList(element));
         return;
       }
+      // 表の題（caption）は、表の前の段落にします。
+      const captions = tag === "table" ? Array.from(element.children).filter((child) => child.tagName === "CAPTION") : [];
+      const caption = trimEdges(contentOf(captions));
+      if (caption) blocks.push(`<p>${bodyContent(caption, options)}</p>`);
       // 入れ子の表の行は、内側の表のセルとして読みます（外側の行に混ぜない）。
       const tableRows = () => Array.from(element.querySelectorAll("tr"))
         .filter((row) => row.closest("table") === element)
         .map((row) => Array.from(row.children).filter((cell) => ["th", "td"].includes(cell.tagName.toLowerCase())));
       if (standard && tag === "table") {
+        // 結合したマス目は、数だけを残します（消すと、下の行の列がずれるため）。
+        // 縦の結合は、見出しの行などのまとまりを越えません（0 は「最後まで」）。マス目の無い行は出力しないので、数えません。
+        const rowSpans = new Map();
+        for (const section of element.children) {
+          const lines = Array.from(section.rows || []);
+          const below = new Array(lines.length + 1).fill(0); // その行から最後までの、マス目のある行の数
+          for (let i = lines.length - 1; i >= 0; i -= 1) {
+            below[i] = below[i + 1] + (lines[i].cells.length ? 1 : 0);
+            for (const cell of lines[i].cells) rowSpans.set(cell, below[i] - (cell.rowSpan ? below[i + cell.rowSpan] || 0 : 0));
+          }
+        }
         const rows = tableRows()
           .map((cells) => cells
-            .map((cell) => { const cellTag = cell.tagName.toLowerCase(); return `<${cellTag}>${inlineOf(cell)}</${cellTag}>`; })
+            .map((cell) => {
+              const cellTag = cell.tagName.toLowerCase();
+              const spans = [["colspan", cell.colSpan], ["rowspan", rowSpans.get(cell)]].filter(([, count]) => count > 1).map(([name, count]) => ` ${name}="${count}"`);
+              return `<${cellTag}${spans.join("")}>${inlineOf(cell)}</${cellTag}>`;
+            })
             .join(""))
           .filter(Boolean);
         if (rows.length) blocks.push(`<table><tbody>${rows.map((row) => `<tr>${row}</tr>`).join("")}</tbody></table>`);
@@ -1222,7 +1309,8 @@
       }
       if (tag === "table") {
         for (const row of tableRows()) {
-          const cells = row.map((cell) => contentOf(cell.childNodes));
+          // マス目が1つの表（囲み）は段落ごとに改行し、2つ以上の行は1行のまま読めるよう空白で区切ります。
+          const cells = row.map((cell) => contentOf(cell.childNodes, row.length > 1 ? " " : "<br>"));
           if (cells.length) blocks.push(`<p>${bodyContent(cells.join(" ｜ "), options)}</p>`);
         }
         warnings.push("HTMLの表を「｜」区切りの通常段落に変換しました。");
@@ -1259,6 +1347,7 @@
       ? "画像は【画像：…】の目印に変換しました。貼り付け先で画像を挿入してください。"
       : "画像はプレースホルダーに変換しました。TALTOでJPEG/PNGを個別に挿入してください。");
     if (italicNoteBlocks) warnings.push(`斜体だけで構成された${italicNoteBlocks}段落をTALTOの注釈に変換しました。`);
+    if (innerLinks) warnings.push(`Googleドキュメントの見出し・しおりへのリンク${innerLinks}件は、文字だけを残しました。`);
     if (horizontalRulesRemoved) warnings.push(`HTMLの区切り線を${horizontalRulesRemoved}件削除しました。`);
     if (dropped.size) warnings.push(`安全のため除外したHTML要素: ${[...dropped].join(", ")}`);
     return finishBlocks(blocks, options, { title, warnings: [...new Set(warnings)], images, fromWord });

@@ -1,0 +1,621 @@
+/* ===== 1. 色と共通寸法 =====
+   先頭の変数を変えると、離れた部品の色や高さを一括で揃えられます。
+   --line は区切り線・カード枠などの装飾用、--control-border は入力欄やチェック枠など
+   「操作できる部品」の境界用です。後者は白背景に対して3:1以上のコントラストを保ちます。
+   --muted の補足文字は、薄い背景の上でも4.5:1以上になる濃さにしています。
+   補足文字の最小サイズは13pxです。日本語は12px以下で判読しにくくなるため、これより小さくしません。 */
+:root { color-scheme:light; --placeholder:var(--muted); --field:var(--surface); --accent-dark:var(--accent); --soft:var(--surface-soft); --focus:var(--accent); --control-height:44px; --control-radius:8px; --preview-stage:var(--canvas); --ok-bg:#edf5ef; --ok-fg:#4f6b57; --warn-bg:#fff8e8; --warn-line:#e3c78e; --warn-fg:#70552d; --danger-bg:#f8eded; --danger-line:#e2b8ba; --danger-fg:#863c40; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Yu Gothic UI","Meiryo",sans-serif; font-size:15px; }
+:root[data-resolved-theme="dark"] { color-scheme:dark; --ok-bg:#203328; --ok-fg:#bfe0c8; --warn-bg:#332a18; --warn-line:#80662d; --warn-fg:#f2d998; --danger-bg:#3a2226; --danger-line:#784a50; --danger-fg:#f0b7bc; }
+/* 白磁と朱 */
+:root {
+  --canvas:#FFFFFF; --surface:#FFFFFF; --surface-soft:#F6F6F3; --ink:#20211F; --muted:#555952; --line:#DADBD5; --control-border:#858780;
+  --accent:#B13721; --button:#232421; --on-button:#FFFFFF; --band:#FFFFFF; --on-band:#20211F; --preview-paper:#FFFFFF;
+}
+/* 白磁と朱 */
+:root[data-resolved-theme="dark"] {
+  --canvas:#191A18; --surface:#232421; --surface-soft:#30312E; --ink:#F7F6F1; --muted:#C5C6BF; --line:#494A45; --control-border:#92958B;
+  --accent:#FF9178; --button:#F7F6F1; --on-button:#232421; --band:#191A18; --on-band:#F7F6F1; --preview-paper:#232421;
+}
+/* 群青 */
+:root[data-palette="cobalt"] {
+  --canvas:#ECF2FC; --surface:#FFFFFF; --surface-soft:#EFF5FF; --ink:#102547; --muted:#405979; --line:#C5D5EB; --control-border:#7588A6;
+  --accent:#1248B7; --button:#154DC1; --on-button:#FFFFFF; --band:#143B91; --on-band:#FFFFFF; --preview-paper:#FFFFFF;
+}
+/* 群青 */
+:root[data-palette="cobalt"][data-resolved-theme="dark"] {
+  --canvas:#0C1832; --surface:#132444; --surface-soft:#1B3157; --ink:#EEF5FF; --muted:#B6CAEB; --line:#344E77; --control-border:#819EC9;
+  --accent:#95BCFF; --button:#95BCFF; --on-button:#102547; --band:#143B91; --on-band:#FFFFFF; --preview-paper:#132444;
+}
+/* 常緑 */
+:root[data-palette="forest"] {
+  --canvas:#DFEBE3; --surface:#FFFFFC; --surface-soft:#EAF3ED; --ink:#19382F; --muted:#425F54; --line:#B9D1C3; --control-border:#6B897B;
+  --accent:#126148; --button:#10563E; --on-button:#FFFFFF; --band:#123F35; --on-band:#FFFDF4; --preview-paper:#FFFFFC;
+}
+/* 常緑 */
+:root[data-palette="forest"][data-resolved-theme="dark"] {
+  --canvas:#0D201B; --surface:#152E26; --surface-soft:#203F34; --ink:#EAF9EF; --muted:#B4D2C4; --line:#38594B; --control-border:#86A99A;
+  --accent:#81DDB6; --button:#81DDB6; --on-button:#123F35; --band:#123F35; --on-band:#FFFDF4; --preview-paper:#152E26;
+}
+/* 活版 */
+:root[data-palette="letterpress"] {
+  --canvas:#F4E9D2; --surface:#FFF9EA; --surface-soft:#F4EAD4; --ink:#37281F; --muted:#6E5742; --line:#DBC6A4; --control-border:#927B62;
+  --accent:#953C1F; --button:#993A20; --on-button:#FFFDF8; --band:#F4E9D2; --on-band:#432F22; --preview-paper:#FFF9EA;
+}
+/* 活版 */
+:root[data-palette="letterpress"][data-resolved-theme="dark"] {
+  --canvas:#211914; --surface:#30251D; --surface-soft:#3B2E24; --ink:#FFF2D8; --muted:#D9C2A5; --line:#594536; --control-border:#AA9277;
+  --accent:#FFA584; --button:#FFA584; --on-button:#37281F; --band:#211914; --on-band:#FFF2D8; --preview-paper:#30251D;
+}
+/* 木苺 */
+:root[data-palette="berry"] {
+  --canvas:#FBE9EF; --surface:#FFFFFF; --surface-soft:#FCF1F5; --ink:#411E33; --muted:#734B61; --line:#EACAD7; --control-border:#A67B8E;
+  --accent:#982053; --button:#8D1849; --on-button:#FFFFFF; --band:#661536; --on-band:#FFF7FA; --preview-paper:#FFFFFF;
+}
+/* 木苺 */
+:root[data-palette="berry"][data-resolved-theme="dark"] {
+  --canvas:#26121D; --surface:#371D2A; --surface-soft:#482737; --ink:#FFEFF6; --muted:#E2B9CE; --line:#63394D; --control-border:#B78DA1;
+  --accent:#FF9DC5; --button:#FF9DC5; --on-button:#411E33; --band:#661536; --on-band:#FFF7FA; --preview-paper:#371D2A;
+}
+/* 夜汽車 */
+:root[data-palette="train"] {
+  --canvas:#E8EFF5; --surface:#FFFDF8; --surface-soft:#EFF4F9; --ink:#182637; --muted:#425B70; --line:#C2D0DE; --control-border:#708499;
+  --accent:#95440F; --button:#943F0C; --on-button:#FFFDF8; --band:#182637; --on-band:#FFB97D; --preview-paper:#FFFDF8;
+}
+/* 夜汽車 */
+:root[data-palette="train"][data-resolved-theme="dark"] {
+  --canvas:#0E1826; --surface:#182637; --surface-soft:#21354A; --ink:#F2F2E9; --muted:#B6C8D9; --line:#354B62; --control-border:#728FA9;
+  --accent:#FFB97D; --button:#FFB97D; --on-button:#261D1B; --band:#0E1826; --on-band:#FFB97D; --preview-paper:#162334;
+}
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; background:var(--canvas); color:var(--ink); }
+button,input,select,textarea { font:inherit; color:inherit; }
+button,a,input,select,textarea { -webkit-tap-highlight-color:transparent; }
+button,.text-button { cursor:pointer; }
+button { border:0; background:none; }
+button,.text-button,.settings-import,.mobile-tabs button,.device-switch button { white-space:nowrap; }
+button,input,select,.open-file,a { touch-action:manipulation; }
+button:disabled,a[aria-disabled="true"] { opacity:.55; cursor:default; }
+/* 主要ボタンは無効でも文言が読めるよう、透明度ではなく色で無効を示します。 */
+.primary:disabled { opacity:1; background:var(--line); color:var(--ink); }
+:focus-visible { outline:3px solid var(--focus); outline-offset:3px; }
+/* ===== 2. 共通ヘッダー ===== */
+.site-header { background:var(--band); color:var(--on-band); --focus:var(--on-band); height:82px; display:flex; justify-content:space-between; align-items:center; gap:20px; padding:0 max(28px,calc((100vw - 1344px)/2)); border-bottom:1px solid var(--line); }
+.header-actions { display:flex; align-items:center; gap:10px; }
+.theme-control { display:flex; align-items:center; gap:8px; font-weight:600; white-space:nowrap; }
+.help-button { color:inherit; font-weight:600; min-height:var(--control-height); padding:8px 14px; font-size:14px; }
+/* 使い方ダイアログ。PC／スマホの切替はタブで行い、端末判定で初期表示を決めます。 */
+.help-dialog { width:min(640px,calc(100vw - 32px)); max-height:min(85vh,calc(100vh - 32px)); margin:auto; padding:24px; border:1px solid var(--line); border-radius:12px; background:var(--surface); color:var(--ink); box-shadow:0 18px 48px #302d3a33; overflow:auto; overscroll-behavior:contain; }
+.help-dialog::backdrop { background:#302d3a66; }
+.help-head { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:14px; }
+.help-head h2 { margin:0; font-size:18px; }
+.help-head .text-button { color:var(--accent-dark); font-size:14px; }
+.help-tabs { margin-bottom:16px; }
+.help-tabs button { flex:1; }
+.help-lead { margin:0 0 12px; color:var(--muted); font-size:14px; line-height:1.7; }
+.help-panel ol { margin:0; padding-left:22px; font-size:14px; line-height:1.85; }
+.help-panel li + li { margin-top:8px; }
+.help-panel kbd { padding:1px 6px; border-radius:5px; background:var(--soft); font-size:13px; }
+.help-note { margin:14px 0 0; padding:12px 14px; border-radius:8px; background:var(--surface-soft); color:var(--muted); font-size:13px; line-height:1.8; }
+.theme-control > span { color:inherit; font-size:12px; }
+.theme-control select { color:var(--ink); width:auto; min-width:104px; min-height:var(--control-height); padding-left:12px; }
+.brand { display:block; padding:8px 0; text-align:left; border-radius:6px; cursor:pointer; }
+.brand > span { display:block; margin:0; font-size:20px; font-weight:700; letter-spacing:.02em; }
+.brand > small { display:block; margin:4px 0 0; color:inherit; font-size:14px; font-weight:400; letter-spacing:.025em; }
+main { max-width:1400px; padding:0 28px; margin:0 auto; }
+/* ===== 3. ホーム画面 ===== 読む順序が崩れないよう、本文幅と間隔をまとめます。 */
+.home-view { max-width:960px; margin:0 auto; padding:48px 0; }
+.home-opening { display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:48px; }
+.manuscript-example { margin:0; border-left:2px solid var(--accent); background:var(--surface); font-size:14px; line-height:1.75; }
+.manuscript-example figcaption,.example-result > span { display:flex; justify-content:space-between; color:var(--accent-dark); font-size:13px; font-weight:600; }
+.manuscript-example figcaption { padding:16px 24px 0; }
+.manuscript-example figcaption span { color:var(--muted); font-weight:400; }
+#exampleSource { margin:8px 24px 16px; white-space:pre-wrap; font-family:Consolas,"Yu Gothic UI",monospace; }
+.example-result { border-top:1px solid var(--line); padding:16px 24px 24px; }
+.example-result p { font-size:20px; font-weight:700; margin:8px 0; line-height:1.4; }
+.home-privacy { font-size:14px; line-height:1.75; color:var(--muted); margin:24px 0 0; }
+@media (max-width:760px) {
+  .home-opening { grid-template-columns:1fr; gap:24px; }
+  .manuscript-example figcaption,.example-result { padding-inline:16px; }
+  #exampleSource { margin-inline:16px; }
+}
+.home-intro h1 { margin:0; font-size:clamp(28px,3.2vw,40px); line-height:1.45; letter-spacing:.01em; }
+.home-intro > p:not(.eyebrow) { max-width:760px; margin:16px 0 0; color:var(--muted); font-size:16px; line-height:1.75; }
+.primary.home-primary { min-width:190px; min-height:50px; margin-top:24px; justify-content:space-between; }
+.home-section { margin-top:40px; }
+.home-section > h2 { margin:0; font-size:16px; }
+/* 端末ごとの始め方。設定欄と同じ開閉部品を使い、該当端末の項目だけ app.js が開きます。 */
+.device-guide > h2 { margin-bottom:16px; }
+.device-item { border-bottom:1px solid var(--line); padding:0 4px; }
+.device-item + .device-item { margin-top:0; }
+.device-item > summary { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:64px; cursor:pointer; list-style:none; }
+.device-item > summary::-webkit-details-marker { display:none; }
+.device-item > summary strong,.device-item > summary small { display:block; }
+.device-item > summary strong { font-size:15px; }
+.device-item > summary small { margin-top:3px; color:var(--muted); font-size:13px; }
+.device-item[data-recommended] > summary strong::after { content:"この端末"; display:inline-block; white-space:nowrap; margin-left:10px; padding:2px 8px; border-radius:4px; background:var(--soft); color:var(--accent-dark); font-size:12px; font-weight:600; vertical-align:middle; }
+.device-item ol { margin:0 0 16px; padding-left:22px; color:var(--ink); font-size:14px; line-height:1.75; }
+.device-item li + li { margin-top:8px; }
+.device-item code,.device-item kbd { padding:1px 6px; border-radius:5px; background:var(--soft); font-size:13px; }
+/* 「必ずお読みください」は免責と同じ折りたたみ枠。見出し（dt）を太字にし、説明（dd）を続ける */
+.must-read { margin-top:24px; }
+.must-read-list { max-width:780px; margin:0; padding:0 16px 16px; }
+.must-read-list dt { margin-top:10px; color:var(--ink); font-size:14px; font-weight:700; }
+.must-read-list dt:first-child { margin-top:0; }
+.must-read-list dd { margin:4px 0 0; line-height:1.75; }
+.legal-notice { margin-top:16px; border:1px solid var(--accent); border-radius:12px; background:var(--soft); color:var(--muted); font-size:13px; }
+/* ホームの折りたたみは端末別ガイドと同じ「見出し + 右端の山形」に揃える */
+.legal-notice summary { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 16px; cursor:pointer; list-style:none; color:var(--accent-dark); font-size:15px; font-weight:700; }
+.legal-notice summary::-webkit-details-marker { display:none; }
+.legal-notice[open] > summary .details-mark { transform:rotate(225deg); }
+.legal-notice p { max-width:780px; margin:0; padding:0 16px 16px; line-height:1.75; }
+/* 免責は枠を持たせず、端末一覧と同じ罫線の行にする（枠付きは「必ずお読みください」1 つだけ） */
+.legal-notice.legal-plain { margin-top:0; border:0; border-bottom:1px solid var(--line); border-radius:0; background:none; }
+.legal-notice.legal-plain summary { min-height:64px; padding:0 4px; color:var(--ink); font-weight:600; }
+.legal-notice.legal-plain p { padding:0 4px 16px; }
+/* 直前の免責の行が下線を持つので、フッターには線を引かない（2 本並ぶと二重線に見える） */
+.home-footer { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:32px; }
+.home-footer p { margin:0; color:var(--muted); font-size:14px; }
+.home-footer a { color:var(--accent); }
+.version-label { margin-left:14px; font-variant-numeric:tabular-nums; }
+/* 更新案内は状態表示より上に重ね、操作中の画面を隠さない幅に収めます。 */
+.update-notice { position:fixed; z-index:30; top:12px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:12px; max-width:min(560px,calc(100vw - 32px)); padding:10px 12px 10px 16px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink); font-size:14px; line-height:1.6; box-shadow:0 6px 24px #302d3a24; }
+.update-notice button { min-height:36px; padding:6px 14px; font-size:14px; }
+body[data-view="home"] .mobile-action { display:none; }
+/* ===== 4. 変換画面の骨組み ===== PCは2列、スマホは後半で1列にします。 */
+.workspace { display:grid; grid-template-columns:minmax(350px,.88fr) minmax(0,1.35fr); align-items:start; gap:0; margin-top:24px; background:var(--surface); }
+.editor-column { display:grid; gap:0; min-width:0; }
+.card { padding:24px; background:var(--surface); min-width:0; }
+.section-heading,.section-heading > div { display:flex; align-items:center; }
+.section-heading { justify-content:space-between; gap:8px; margin-bottom:16px; }
+.section-heading > div { gap:8px; }
+.section-heading h2 { margin:0; font-size:16px; font-weight:700; }
+.text-button { min-height:var(--control-height); font-weight:600; font-size:14px; line-height:1.4; color:var(--accent); padding:10px 9px; text-decoration:none; display:inline-flex; align-items:center; gap:8px; justify-content:center; border-radius:var(--control-radius); }
+.text-button:hover:not(:disabled) { color:var(--accent-dark); background:var(--soft); }
+/* ===== 5. 原稿入力 ===== */
+/* 「ファイルを開く」は見出しの右に置く枠付きボタン。中の input は透明にして、押せる範囲をボタン全体にする */
+.secondary.open-file { color:var(--ink); position:relative; min-height:var(--control-height); padding:9px 14px; font-size:14px; cursor:pointer; }
+.open-file input { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer; }
+.open-file:focus-within { outline:3px solid var(--focus); outline-offset:3px; }
+/* ファイルをドロップできる間は原稿のカード全体の枠で示す */
+.source-card.dragging { border-color:var(--accent); background:var(--soft); }
+.source-mode-fieldset { border:0; margin:0 0 12px; padding:0; min-width:0; }
+.file-format-note { margin:10px 0 0; color:var(--muted); font-size:14px; line-height:1.7; }
+.format-field { margin-top:16px; }
+.field-hint { margin:0; color:var(--muted); font-size:13px; line-height:1.7; }
+.inline-feedback { margin:10px 0 0; padding:10px 12px; border-radius:8px; background:var(--ok-bg); color:var(--ok-fg); font-size:13px; line-height:1.6; }
+.inline-feedback.error { background:var(--danger-bg); color:var(--danger-fg); }
+.field { display:grid; gap:8px; }
+/* ===== 6. 原稿形式の対応表 ===== */
+.format-help { margin:0 0 16px; }
+.format-help-group table { width:100%; border-collapse:collapse; table-layout:fixed; color:var(--muted); font-size:13px; line-height:1.6; }
+.format-help-group th,.format-help-group td { padding:7px 6px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; overflow-wrap:anywhere; }
+.format-help-group th { color:var(--ink); font-weight:600; }
+.format-help-group th:first-child,.format-help-group td:first-child { width:47%; }
+.format-help-group table:has(th:nth-child(3)) { table-layout:auto; }
+.format-help-group table:has(th:nth-child(3)) th:first-child,.format-help-group table:has(th:nth-child(3)) td:first-child { width:34%; }
+.format-help-group table:has(th:nth-child(3)) th:nth-child(2),.format-help-group table:has(th:nth-child(3)) td:nth-child(2) { width:31%; }
+.official-references { margin:12px 0 0; color:var(--muted); font-size:13px; line-height:1.7; }
+.official-references a { color:var(--accent); text-underline-offset:2px; }
+.sample-switch { width:100%; margin:0 0 16px; }
+label { font-size:14px; font-weight:600; }
+input[type="text"],input[type="url"],input[type="number"],select,textarea { width:100%; min-width:0; background-color:var(--field); border:1px solid var(--control-border); border-radius:var(--control-radius); padding:10px; }
+input[type="text"],input[type="url"],select { min-height:var(--control-height); font-size:14px; }
+select { padding-right:12px; }
+select:hover:not(:disabled),input:hover:not(:disabled),textarea:hover:not(:disabled) { border-color:var(--accent); }
+/* 入力中の輪郭は一本にして、隣の操作に重ならないようにする。 */
+:is(textarea,select,input[type="text"]):focus-visible { outline-offset:-2px; outline-width:2px; }
+.stepper-field > input:focus-visible { outline-offset:-2px; outline-width:2px; }
+input::placeholder,textarea::placeholder { color:var(--placeholder); }
+.source-tools { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:16px; }
+.source-tools .section-heading { margin:0; }
+#sourceCount { margin-right:auto; }
+#sourceCount { font-size:13px; color:var(--muted); }
+textarea { display:block; min-height:235px; resize:vertical; font-family:Consolas,"Yu Gothic UI",monospace; font-size:14px; line-height:1.85; padding:14px; background:var(--field); tab-size:2; }
+.source-bottom { display:flex; align-items:center; justify-content:space-between; }
+.source-bottom .text-button { padding-inline:8px; }
+#clear { margin-left:auto; }
+#sourceHint { margin:0; font-size:13px; line-height:1.6; }
+body:not([data-source-empty]) #sourceHint { display:none; }
+#formatDetected:empty { display:none; }
+.format-field { grid-template-columns:auto minmax(0,1fr); align-items:center; gap:12px; }
+#formatDetected { grid-column:1 / -1; }
+/* ===== 7. 空行・書式設定 ===== 状態はJavaScript、見た目はCSSが担当します。 */
+.spacing-fieldset { border:0; margin:0; padding:0; min-width:0; }
+.spacing-fieldset legend { font-size:14px; margin-bottom:10px; }
+.segmented { display:flex; padding:4px; background:var(--surface-soft); border-radius:8px; }
+.segmented label { position:relative; flex:1; cursor:pointer; }
+.segmented label input { position:absolute; opacity:0; }
+.segmented label span,.segmented button { display:flex; align-items:center; justify-content:center; min-height:44px; text-align:center; padding:10px 7px; border-radius:6px; font-size:13px; font-weight:600; white-space:nowrap; }
+.segmented label input:checked + span,.segmented button[aria-pressed="true"] { color:var(--accent-dark); background:var(--surface); box-shadow:inset 0 0 0 1px var(--control-border); }
+.segmented label input:focus-visible + span { outline:3px solid var(--focus); }
+.spacing-intro { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:20px 0 13px; }
+.spacing-intro strong { font-size:14px; font-weight:600; }
+.spacing-intro > span { color:var(--muted); font-size:13px; }
+.unified-inputs { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px; }
+.number-wrap { position:relative; }
+.number-wrap input { padding-right:14px; font-size:16px; }
+.number-wrap > span { position:absolute; left:calc(50% + 8px); top:50%; transform:translateY(-50%); color:var(--muted); font-size:13px; pointer-events:none; }
+input[type="number"] { appearance:textfield; }
+input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-outer-spin-button { appearance:none; margin:0; }
+.stepper-field { display:grid; grid-template-columns:44px minmax(30px,1fr) 44px; width:100%; border:1px solid var(--control-border); border-radius:var(--control-radius); background:var(--field); }
+/* DOM は「− 入力 ＋」の順（app.js が組み立てる）。並べ替えずにそのまま 3 列に置く */
+.stepper-field > input { border:0; border-radius:0; min-width:0; min-height:44px; height:44px; padding-block:8px; padding-left:0; text-align:center; background:transparent; }
+.stepper-field > button { display:grid; place-items:center; min-width:44px; min-height:44px; color:var(--accent); font-size:16px; line-height:1; }
+.stepper-field > button:disabled,#orderList button:disabled { color:var(--muted); opacity:.55; }
+.stepper-field > button:first-child { border-right:1px solid var(--line); border-radius:7px 0 0 7px; }
+.stepper-field > button:last-child { border-left:1px solid var(--line); border-radius:0 7px 7px 0; }
+.stepper-field > button:hover:not(:disabled) { background:var(--soft); color:var(--accent-dark); }
+.stepper-field > button:active:not(:disabled) { background:var(--line); }
+/* 枠でまとめた部品の中なので、リングを内側に描いて隣の入力欄に重ねない */
+.stepper-field > button:focus-visible { position:relative; z-index:1; outline-width:2px; outline-offset:-2px; }
+.spacing-table { width:100%; border-collapse:collapse; table-layout:fixed; }
+.spacing-table thead th { color:var(--muted); font-size:13px; font-weight:600; padding:8px 4px; }
+.spacing-table th:first-child { text-align:left; width:30%; }
+.spacing-table tbody tr { border-bottom:1px solid var(--line); }
+.spacing-table tbody th { font-size:13px; font-weight:600; }
+.spacing-table td { padding:6px 5px; }
+.spacing-table input { min-height:44px; padding:8px; text-align:center; font-size:16px; }
+/* 表の中は幅が狭いので 2 段: 1 段目に入力、2 段目に − ＋（DOM も「入力 − ＋」の順） */
+.spacing-table .stepper-field { grid-template-columns:1fr 1fr; }
+.spacing-table .stepper-field > input { grid-column:1 / -1; }
+.spacing-table .stepper-field > button { border-top:1px solid var(--line); }
+.spacing-table .stepper-field > input + button { border-radius:0 0 0 7px; }
+.spacing-table .stepper-field > button:last-child { border-radius:0 0 7px 0; }
+.type-symbol { display:inline-block; margin-right:6px; color:var(--muted); font-size:12px; }
+.note-symbol { font-size:18px; }
+.priority-spacing { display:grid; grid-template-columns:minmax(0,1fr) 140px; align-items:center; gap:16px; margin:16px 0 0; }
+.priority-spacing label { font-weight:700; }
+.hint { font-size:13px; line-height:1.75; color:var(--muted); margin:13px 0 20px; }
+.edge-options { display:grid; gap:8px; margin:0 0 16px; }
+.edge-options label { display:flex; align-items:center; gap:8px; min-height:44px; font-weight:500; cursor:pointer; }
+.edge-options input { width:18px; height:18px; margin:0; accent-color:var(--accent); }
+.settings-group { border-top:1px solid var(--line); }
+#spacingSettings { border-top:0; }
+.settings-group > summary:hover,.help-details > summary:hover { background:var(--surface-soft); }
+.settings-group > summary { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:64px; cursor:pointer; list-style:none; }
+.settings-group > summary::-webkit-details-marker { display:none; }
+.settings-group > summary strong,.settings-group > summary small { display:block; }
+.settings-group > summary strong { font-size:15px; }
+.settings-group > summary small { margin-top:4px; color:var(--muted); font-size:13px; }
+.details-mark { flex:0 0 8px; width:8px; height:8px; margin:0 4px; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; color:var(--accent); transform:rotate(45deg); transition:transform .15s; }
+.settings-group[open] > summary .details-mark,.device-item[open] > summary .details-mark,.help-details[open] > summary .details-mark,.warning-details[open] > summary .details-mark { transform:rotate(225deg); }
+.help-details { margin-top:8px; }
+.help-details > summary { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; cursor:pointer; list-style:none; color:var(--ink); font-size:14px; font-weight:600; }
+.help-details > summary::-webkit-details-marker { display:none; }
+.spacing-help { margin-bottom:16px; }
+.help-details .hint { margin:8px 0 16px; }
+/* 開いたグループの見出し直下に線を引かない（他のグループと揃える） */
+.conversion-options { padding-bottom:16px; }
+.bold-fieldset { min-width:0; margin:0; padding:0 0 16px; border:0; }
+.bold-fieldset legend { float:left; width:100%; font-size:14px; font-weight:600; margin-bottom:12px; }
+.bold-options { clear:both; display:flex; gap:8px; }
+.bold-options label { display:flex; align-items:center; justify-content:center; gap:6px; flex:1; min-height:44px; border:1px solid var(--control-border); border-radius:7px; cursor:pointer; font-size:14px; white-space:nowrap; }
+.bold-options label:has(input:checked) { background:var(--soft); border-color:var(--accent); color:var(--accent-dark); }
+.bold-options input { accent-color:var(--accent); width:18px; height:18px; margin:0; }
+.format-fieldset { margin-top:0; padding-top:0; }
+.format-options { clear:both; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; gap:8px; }
+.format-options label { display:flex; align-items:center; justify-content:center; gap:6px; min-height:44px; border:1px solid var(--control-border); border-radius:7px; cursor:pointer; font-size:14px; white-space:nowrap; }
+.format-options label:has(input:checked) { background:var(--soft); border-color:var(--accent); color:var(--accent-dark); }
+.format-options input { flex:0 0 auto; accent-color:var(--accent); width:18px; height:18px; margin:0; }
+.format-fieldset > .hint { clear:both; }
+.list-settings-body { display:grid; gap:18px; padding:0 0 16px; }
+.list-settings-body input[type="text"] { min-height:44px; font:inherit; }
+.list-style-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.list-style-grid fieldset { display:grid; grid-template-columns:1fr 1fr; gap:8px; min-width:0; margin:0; padding:0; border:0; }
+.list-style-grid legend { padding:0; color:var(--muted); font-size:13px; font-weight:600; }
+.list-style-grid label { display:flex; align-items:center; gap:8px; min-height:44px; font-size:14px; cursor:pointer; white-space:nowrap; }
+.list-style-grid input { width:18px; height:18px; margin:0; accent-color:var(--accent); }
+.marker-settings-body { display:grid; gap:0; padding:0 0 16px; }
+.marker-rule { display:grid; grid-template-columns:minmax(126px,.75fr) minmax(0,1.25fr); align-items:end; gap:12px; padding:13px 0; border-bottom:1px solid var(--line); }
+.marker-name { display:grid; gap:7px; align-self:start; }
+.marker-name > strong { font-size:14px; }
+.marker-name > div { display:grid; gap:6px; }
+.marker-name input { min-height:44px; font-family:Consolas,"Yu Gothic UI",monospace; }
+.marker-pair { grid-template-columns:1fr 1fr; }
+.marker-pair label { grid-row:1; color:var(--muted); font-size:13px; }
+.marker-pair input { grid-row:2; }
+.marker-rule fieldset { min-width:0; margin:0; padding:0; border:0; }
+.marker-rule legend { margin-bottom:8px; color:var(--muted); font-size:13px; font-weight:600; }
+.marker-mode { display:grid; grid-template-columns:repeat(2,minmax(112px,1fr)); gap:4px; }
+.marker-mode label span { padding-inline:6px; white-space:nowrap; font-size:13px; }
+.marker-example code { color:var(--ink); }
+#preview h1,#preview h2,#preview h3 { font-weight:500; }
+#preview strong { font-weight:750; }
+.toggle-row { display:flex; position:relative; align-items:center; justify-content:space-between; gap:16px; cursor:pointer; padding:12px 0; }
+#docxSettings .toggle-row { min-height:44px; padding-top:8px; padding-bottom:8px; }
+.toggle-row:last-child { padding-bottom:0; }
+.toggle-row strong { display:block; font-size:14px; font-weight:600; }
+.toggle-row small { display:block; font-size:13px; font-weight:400; color:var(--muted); margin-top:5px; line-height:1.65; }
+.toggle-row input { position:absolute; right:0; width:44px; height:28px; opacity:0; }
+.switch { display:block; width:44px; height:28px; border-radius:16px; background:var(--control-border); flex-shrink:0; transition:background .15s; }
+.switch::after { content:""; display:block; width:20px; height:20px; border-radius:50%; background:var(--surface); margin:4px; transition:transform .15s; }
+.toggle-row input:checked + .switch { background:var(--accent); }
+.toggle-row input:checked + .switch::after { transform:translateX(16px); }
+.toggle-row input:focus-visible + .switch { outline:3px solid var(--focus); outline-offset:3px; }
+.danger-toggle strong { color:var(--danger-fg); }
+.danger-toggle input:checked + .switch { background:#9a4b50; }
+.limit-warning { margin:12px 0; padding:12px 14px; border:1px solid var(--danger-line); border-radius:8px; background:var(--danger-bg); color:var(--danger-fg);font-size:13px; line-height:1.75; }
+.settings-files { min-width:0; padding:12px 24px; border-bottom:1px solid var(--line); }
+#settingsFilesHeading { margin:0 auto 0 0; font-size:15px; }
+#settingsFileFeedback,#sourceFeedback { overflow-wrap:anywhere; }
+#sourceFeedback.sr-only { padding:0; }
+#sourceFeedback:not(.sr-only),#attachedNote { margin:0 0 12px; overflow-wrap:anywhere; }
+#attachedNote.order-warning { color:var(--warn-fg); background:var(--warn-bg); }
+.settings-file-actions { display:flex; flex-wrap:wrap; align-items:center; gap:0 12px; }
+.settings-file-actions .text-button { padding-inline:8px; min-width:44px; }
+.settings-file-actions #resetSettings { margin-left:8px; color:var(--muted); font-weight:400; }
+@media (max-width:1060px) {
+  .settings-files { padding:8px 16px; }
+  .settings-files .settings-file-actions { gap:0 8px; }
+}
+@media (max-width:900px) { body:not([data-step="settings"]) .settings-files { display:none; } }
+.settings-import { position:relative; cursor:pointer; }
+.settings-import input { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer; }
+.settings-import:focus-within { outline:3px solid var(--focus); outline-offset:3px; }
+.result-card { position:sticky; top:20px; }
+/* 結果カードは固定表示のため、画面の高さに収めないと低い画面でコピーボタンが隠れる。
+   カードを縦の flex にして、プレビュー欄だけを伸縮させ、ボタン類は常に見える位置に置く。 */
+/* 上限はスクロール前の位置（ヘッダー＋余白、約 136px）から測る。上端 20px 固定の前提で測ると、
+   スクロールしていない状態で下端のボタンが画面外に出る。 */
+.result-card { display:flex; flex-direction:column; max-height:max(calc(100vh - 136px), 680px); }
+/* 下限 680px はプレビュー以外の中身（貼り付け先の切替を含め約 440px）＋プレビューの最小 240px。これより低い画面では、カードの中身が枠からはみ出さないことを優先する。 */
+/* ===== 8. TALTO表示プレビューとコピー欄 ===== */
+.preview-toolbar { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
+.preview-toolbar > span { color:var(--muted); font-size:13px; }
+/* 切替は見出しに揃え、下線の位置で現在の選択を示す。 */
+:is(.device-switch,.target-switch,.mode-switch,.help-tabs).segmented { padding:0; background:none; border-radius:0; }
+:is(.device-switch,.target-switch,.mode-switch,.help-tabs).segmented :is(button,label span) {
+  color:var(--muted); border-radius:0; background:none; box-shadow:none; border-bottom:1px solid var(--line);
+}
+:is(.device-switch,.target-switch,.mode-switch,.help-tabs).segmented :is(button[aria-pressed="true"],input:checked + span) {
+  color:var(--ink); font-weight:700; border-bottom-color:var(--accent); box-shadow:inset 0 -1px var(--accent);
+}
+.segmented :is(button,label span):hover { background:var(--surface-soft); }
+.segmented button:focus-visible,.segmented label input:focus-visible + span { outline-offset:-3px; }
+.device-switch button { font-size:13px; min-width:55px; padding:8px 10px; }
+.preview-stage { display:flex; flex-direction:column; flex:1 1 auto; background:var(--preview-stage); padding:16px; min-height:240px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+/* 紙面は固定の高さを持たず、プレビュー台の高さいっぱいに広がる（本文が長ければ伸び、台の中でスクロールする）。
+   固定の最小高さだと、空の状態でも台からはみ出してスクロールバーが出る。 */
+.preview-paper { flex:1 0 auto; width:100%; max-width:780px; padding:28px; margin:0 auto; background:var(--preview-paper); border-radius:4px; overflow-wrap:anywhere; }
+.preview-stage[data-device="mobile"] .preview-paper { max-width:375px; padding:24px 20px; }
+#preview { color:var(--ink);font-family:"Helvetica Neue","Noto Sans JP",-apple-system,Arial,"Hiragino Kaku Gothic ProN","Hiragino Sans",Meiryo,sans-serif; font-size:16px; line-height:1.8; -webkit-font-smoothing:antialiased; }
+#preview > * { margin:0; }
+/* TALTO用のプレビューでは、見出しの前後に余白の目安を付ける。空行の設定で足す空段落とは別で、
+   コピーする内容には入らない。隣り合う上下マージンはブラウザで相殺する。 */
+body[data-target="talto"] #preview > h1 { margin:44.8px 0 16px; border-bottom:1px solid var(--line); }
+body[data-target="talto"] #preview > h2 { margin-top:38.4px; }
+body[data-target="talto"] #preview > h3 { margin-top:32px; }
+/* 原稿先頭の見出しには、上の余白を付けない。 */
+body[data-target="talto"] #preview > :is(h1,h2,h3):first-child { margin-top:0; }
+body[data-target="talto"] #preview > p { margin:4px 0; min-height:16px; }
+body[data-target="talto"] #preview > blockquote { margin:16px 0; }
+body[data-target="talto"] .preview-stage[data-device="mobile"] #preview > h1 { margin-bottom:8px; }
+body[data-target="talto"] .preview-stage[data-device="mobile"] #preview > p { min-height:25px; }
+#preview h1 { padding-bottom:8px; font-size:32px; font-weight:normal; line-height:1.6; }
+#preview h2 { font-size:24px; font-weight:normal; line-height:1.6; }
+#preview h3 { font-size:20px; font-weight:normal; line-height:1.6; }
+#preview blockquote { padding:24px; color:var(--muted); background:var(--surface-soft);border:0; border-radius:8px; font-size:12px; line-height:1.6; }
+#preview p { min-height:1rem; }
+#preview strong { font-weight:bold; }
+.preview-stage[data-device="mobile"] #preview { font-size:14px; line-height:1.6; }
+.preview-stage[data-device="mobile"] #preview h1 { padding-bottom:4px; font-size:24px; line-height:1.4; }
+.preview-stage[data-device="mobile"] #preview h2 { font-size:18px; line-height:1.4; }
+.preview-stage[data-device="mobile"] #preview h3 { font-size:16px; line-height:1.4; }
+.preview-stage[data-device="mobile"] #preview blockquote { padding:16px; }
+#preview code { font-family:Consolas,monospace; background:var(--soft);padding:1px 3px; border-radius:3px; }
+.empty-preview { text-align:center; padding:25px 0 15px; }
+.empty-preview p { color:var(--muted);font-size:14px; line-height:1.75; }
+
+/* 変換メモも他の折りたたみと同じ「見出し + 右端の山形」。押せる高さは 44px。件数の直下（プレビューの上）に置く */
+.warning-details { padding:0 12px; margin:0 0 12px;background:var(--warn-bg); color:var(--warn-fg); border:1px solid var(--warn-line); border-radius:8px; font-size:13px; }
+.warning-details > summary { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; cursor:pointer; list-style:none; font-weight:600; }
+.warning-details > summary::-webkit-details-marker { display:none; }
+.warning-details .details-mark { color:var(--warn-fg); }
+.warning-details ul { margin:0 0 12px; padding-left:18px; line-height:1.75; }
+.warning-details li + li { margin-top:6px; }
+.export-area { padding-top:0; }
+.copy-choice { display:grid; grid-template-columns:auto minmax(0,180px); align-items:center; justify-content:end; gap:8px; margin-bottom:12px; }
+.copy-choice select { min-height:44px; }
+.primary,.secondary { min-height:var(--control-height); padding:11px 16px; border-radius:var(--control-radius); font-size:15px; font-weight:600; line-height:1.4; text-align:center; display:inline-flex; align-items:center; justify-content:center; gap:10px; white-space:nowrap; }
+.primary { background:var(--button); color:var(--on-button); }
+.primary:hover:not(:disabled) { background:color-mix(in srgb,var(--button) 91%,var(--on-button)); }
+.primary:active:not(:disabled) { background:var(--button); transform:translateY(1px); }
+.help-button:hover { background:color-mix(in srgb,var(--band) 90%,var(--on-band)); }
+.secondary:active:not(:disabled),.text-button:active:not(:disabled),.settings-import:has(input:active) { background:var(--line); }
+.secondary { color:var(--accent-dark); border:1px solid var(--control-border); background:var(--surface); }
+.secondary:hover:not(:disabled) { background:var(--soft); }
+.copy-primary { width:100%; min-height:49px; }
+.copy-primary > span { flex:1; font-size:15px; line-height:1.4; }
+.copy-feedback { margin:10px 0 2px; padding:11px 12px; border-radius:8px; background:var(--ok-bg); color:var(--ok-fg); font-size:13px; line-height:1.7; text-align:center; }
+.copy-feedback.error { background:var(--danger-bg); color:var(--danger-fg); }
+.paste-hint { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 12px; font-size:13px; line-height:1.75; color:var(--muted); margin:8px 0 0; }
+.paste-hint .text-button { padding-inline:8px; font-size:13px; color:var(--accent-dark); }
+/* 手動コピー欄：iOSでは自動コピーが許可されない場合があるため、選択→コピーを利用者の操作で行えるようにします。
+   contenteditable は「すべて選択」の呼び出しを容易にするために使い、inputmode="none" でキーボードは出しません。 */
+.manual-copy { scroll-margin-block:72px 96px; margin-top:16px; padding:16px 18px; border:1px solid var(--line); border-radius:10px; background:var(--surface-soft); }
+.manual-copy h3 { margin:0 0 6px; font-size:15px; }
+.manual-copy-reason { margin:0 0 6px; font-size:13px; line-height:1.7; color:var(--danger-fg); }
+.manual-copy-steps { margin:0 0 12px; font-size:13px; line-height:1.8; color:var(--muted); }
+.manual-copy-actions { display:flex; align-items:center; gap:14px; margin-bottom:10px; }
+.manual-copy-actions .text-button { color:var(--accent-dark); font-size:13px; }
+.manual-copy-area { display:block; width:100%; max-height:45vh; min-height:120px; overflow:auto; padding:16px 18px; border:1px solid var(--control-border); border-radius:8px; background:var(--preview-paper); color:var(--ink); font-size:15px; line-height:1.9; overflow-wrap:anywhere; -webkit-user-select:text; user-select:text; resize:vertical; }
+.manual-copy-rich h1,.manual-copy-rich h2,.manual-copy-rich h3 { margin:0.6em 0 0.3em; }
+.manual-copy-rich p { margin:0; }
+textarea.manual-copy-area { font-family:inherit; white-space:pre-wrap; }
+.status { pointer-events:none; overflow-wrap:anywhere; position:fixed; z-index:20; bottom:24px; left:50%; transform:translateX(-50%); max-width:min(560px,calc(100vw - 32px)); width:max-content; border-radius:10px; padding:13px 18px; background:var(--ink); color:var(--surface); font-size:13px; line-height:1.7; box-shadow:0 6px 24px #302d3a24; }
+.status.error { background:#913f43; color:white; }
+.mobile-tabs,.mobile-action { display:none; }
+/* 原稿が空の間は使えない要素を隠す。手動コピーは変換後に表示する */
+body[data-source-empty] :is(.preview-toolbar,.paste-hint,#clear) { display:none; }
+body[data-source-empty] .preview-paper { display:grid; align-items:center; }
+.empty-preview p { margin:0; }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+/* ===== 9. 配色別の補正 ===== */
+#source { background:var(--surface-soft); }
+:root[data-resolved-theme="dark"] .danger-toggle input:checked + .switch { background:#a9585e; }
+/* ===== 10. 画面幅別の配置 ===== 901〜1060pxは中間幅（iPad横向きなど）、900px以下はスマホ・iPad縦向き・狭いSplit Viewで工程表示です。 */
+@media (min-width:901px) and (max-width:1060px) {
+  main { padding:0 20px; }
+  .workspace { grid-template-columns:minmax(330px,1fr) minmax(0,1.1fr); gap:0; }
+  .card { padding:16px; }
+  .preview-stage { padding:12px; }
+  .preview-paper { padding:22px; }
+}
+@media (max-width:900px) {
+  .site-header { height:73px; padding:0 18px; gap:8px; }
+  .help-button { min-height:44px; padding:6px 10px; font-size:13px; }
+  .help-dialog { padding:18px 16px 20px; }
+  .brand > span { font-size:16px; }
+  .brand > small { font-size:12px; }
+  .header-actions { gap:7px; }
+  .theme-control select { min-width:0; padding-inline:6px; min-height:44px; font-size:13px; }
+  main { padding:0 16px; }
+  .home-view { padding:32px 0; }
+  /* 見出し（約12.6文字幅）が1行に収まる大きさまで画面幅に合わせて縮める。360px で約26px */
+  .home-intro h1 { font-size:min(28px,calc((100vw - 32px) / 12.6)); line-height:1.4; }
+  .home-intro > p:not(.eyebrow) { margin-top:17px; font-size:15px; line-height:1.85; }
+  .home-primary { width:100%; margin-top:23px; min-height:52px; }
+  .home-section { margin-top:32px; }
+  .home-footer { align-items:flex-start; flex-direction:column; }
+  .workspace { margin-top:0; }
+  .mobile-tabs { display:flex; gap:4px; position:sticky; top:0; z-index:5; background:var(--canvas); padding:8px 0; }
+  .mobile-tabs button { flex:1; min-height:46px; font-size:14px; font-weight:500; color:var(--muted); border-bottom:2px solid transparent; }
+  .mobile-tabs button > span { font-size:12px; margin-right:4px; }
+  .mobile-tabs button[aria-current="step"] { color:var(--accent-dark); border-bottom-color:var(--accent); font-weight:700; }
+  .workspace,.editor-column { display:block; }
+  .card { padding:16px; }
+  /* 工程タブが見出しを兼ねるので、カード内の「01 原稿」は読み上げ・フォーカス用にだけ残す */
+  .section-heading { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+  body:not([data-step="source"]) .source-card,body:not([data-step="settings"]) .settings-card,body:not([data-step="preview"]) .result-card { display:none; }
+  .result-card { position:static; display:block; max-height:none; }
+  input[type="text"],input[type="url"],select,textarea { font-size:16px; }
+  input[type="text"],input[type="url"],select { min-height:46px; }
+  textarea { min-height:270px; line-height:1.85; padding:12px; }
+  /* ファイル操作・作例・自動判定の説明を固定フッターより上に収める。 */
+  #source { min-height:max(192px,calc(100dvh - 512px - env(safe-area-inset-bottom))); }
+  .workspace :is(button,select,input,summary,textarea) { scroll-margin-block:72px 96px; }
+  .text-button { min-height:44px; font-size:14px; }
+  .segmented label span { min-height:44px; padding:12px 5px; font-size:13px; }
+  .toggle-row { min-height:78px; gap:10px; }
+  .type-symbol { display:none; }
+  .spacing-table th:first-child { width:30%; }
+  .spacing-table td { padding:8px 3px; }
+  .format-options { grid-template-columns:1fr 1fr; }
+  .list-style-grid { grid-template-columns:1fr; }
+  .marker-rule { grid-template-columns:1fr; align-items:stretch; }
+  .preview-stage { padding:8px; max-height:none; min-height:256px; overflow:visible; }
+  .preview-paper,.preview-stage[data-device="mobile"] .preview-paper { padding:16px; min-height:240px; }
+  .device-switch button { min-height:44px; min-width:50px; font-size:13px; }
+  .preview-toolbar > span { line-height:1.7; }
+  .export-area { margin-top:16px; }
+  .copy-choice { grid-template-columns:auto minmax(0,180px); gap:8px; }
+  .copy-primary { display:none; }
+  body[data-view="helper"] main { padding-bottom:calc(100px + env(safe-area-inset-bottom)); }
+  .mobile-action { display:block; position:fixed; z-index:10; bottom:0; left:0; right:0; padding:12px 16px calc(12px + env(safe-area-inset-bottom)); background:var(--canvas); border-top:1px solid var(--line); }
+  .mobile-action button { width:100%; min-height:50px; font-size:15px; justify-content:space-between; padding:12px 18px; }
+  /* 確認工程のコピーは矢印が無いので、空のスパンを畳んで文言を中央に置く */
+  body[data-step="preview"] .mobile-action button { justify-content:center; }
+  body[data-step="preview"] .mobile-action button > span:empty { display:none; }
+  .status { bottom:calc(88px + env(safe-area-inset-bottom)); }
+}
+/* ソフトウェアキーボード表示中（visualViewport が縮んだとき）は固定ボタンを隠し、入力欄を覆わないようにします。 */
+body[data-keyboard="open"] .mobile-action { display:none !important; }
+body[data-keyboard="open"] main { padding-bottom:24px; }
+/* 処理中はボタン類を薄くし、二重操作を防ぎます。 */
+body[data-busy] .copy-primary,body[data-busy] .mobile-action button,body[data-busy] .open-file { pointer-events:none; opacity:.6; }
+@media (max-width:540px) { .theme-control > span { display:none; } }
+@media (max-width:380px) {
+  .site-header { padding-inline:8px; gap:4px; }
+  .header-actions { gap:4px; }
+  .help-button { padding-inline:4px; }
+  .settings-files .text-button { padding-inline:4px; }
+  .theme-control select { padding-inline:2px; }
+}
+@media (max-width:360px) {
+  main { padding:0 10px; }
+  .card { padding:17px 13px; }
+}
+/* 動きを減らすOS設定を尊重し、開閉アニメーションを強制しません。 */
+@media (prefers-reduced-motion:reduce) { *,*::after { transition:none !important; } }
+
+/* ===== 11. 使う版の切替（ホーム）と貼り付け先の切替（03 確認） ===== */
+.edition-switch { max-width:420px; background:var(--surface); box-shadow:inset 0 0 0 1px var(--line); }
+/* キャンバス上に置くため、カード内の切替より選択を強く示す（設定の選択肢と同じ色） */
+.edition-switch label input:checked + span { background:var(--soft); color:var(--accent-dark); box-shadow:inset 0 0 0 1px var(--accent); }
+.edition-fieldset { margin:24px 0 0; }
+.edition-fieldset + .file-format-note { max-width:760px; margin-top:8px; }
+a.primary { text-decoration:none; }
+.target-fieldset { min-width:0; margin:0 0 16px; padding:0; border:0; }
+.target-fieldset legend { margin-bottom:8px; font-size:14px; font-weight:600; }
+/* TALTO 用だけの設定は、貼り付け先が「ほかのエディタ」の間は出さない。逆に案内は「ほかのエディタ」の間だけ */
+body[data-target="standard"] .talto-only,body:not([data-target="standard"]) .standard-only { display:none !important; }
+.settings-card > .standard-only { margin-bottom:16px; }
+@media (min-width:901px) and (max-width:1150px) {
+  .marker-rule { grid-template-columns:1fr; align-items:stretch; }
+}
+/* 汎用モードで残す要素のプレビュー。段落の間は貼り付け先が決めるため、目安として少しだけ空ける */
+body[data-target="standard"] #preview > * + * { margin-top:.5em; }
+#preview :is(h4,h5,h6) { font-size:17px; font-weight:600; line-height:1.6; }
+#preview :is(ul,ol) { padding-left:1.6em; }
+/* 列の多い表は、ページごとはみ出させず、表の中だけを横にスクロールする。 */
+#preview table { display:block; width:max-content; max-width:100%; overflow-x:auto; border-collapse:collapse; }
+#preview :is(th,td) { padding:4px 10px; border:1px solid var(--line); text-align:left; vertical-align:top; }
+#preview pre { padding:12px 14px; overflow:auto; background:var(--surface-soft); border-radius:8px; font-size:14px; line-height:1.7; }
+#preview pre code { padding:0; background:none; }
+#preview hr { border:0; border-top:1px solid var(--line); }
+#preview a { color:var(--accent); text-underline-offset:2px; }
+@media (max-width:900px) {
+  .edition-switch { max-width:none; }
+  body[data-source-empty] .export-area { display:none; }
+  body[data-source-empty] .preview-stage .preview-paper { min-height:0; }
+  /* 400px はカードより上（ヘッダー・工程タブ）、貼り付け先の切替、カードの余白、下部の固定ボタンの分 */
+  body[data-source-empty] .preview-stage { min-height:clamp(160px, calc(100svh - 400px), 340px); }
+}
+@media (min-width:901px) {
+  .workspace { border-bottom:1px solid var(--line); }
+  .editor-column { border-right:1px solid var(--line); }
+  .settings-card { border-top:1px solid var(--line); }
+  .result-tools { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
+  .result-tools .section-heading { margin:0; }
+  .target-fieldset { flex:1; max-width:480px; margin:0; }
+  .target-fieldset legend { float:left; line-height:44px; padding:0; margin:0 12px 0 0; }
+  .target-switch { min-width:0; }
+  /* 短文でも紙面の高さを保ち、変換メモがあるときだけ縮める。 */
+  .result-card:has(.warning-details[hidden]) .preview-stage { min-height:clamp(240px, calc(100vh - 496px), 560px); }
+  .export-area { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); align-items:center; gap:12px; margin-top:12px; }
+  .copy-choice { margin:0; justify-content:start; }
+  .copy-feedback { grid-column:1 / -1; }
+  /* 長い変換メモは内部でスクロールし、コピー操作の領域を残す。 */
+  .result-card .warning-details { flex:0 1 auto; min-height:96px; overflow:auto; }
+  /* プレビュー台を大きく縮む設定にし、まず台が最小まで縮み、それでも足りないときだけメモが縮む（縮む比率の合計が 1 未満だと不足分が配り切られないため、メモは 1 のまま） */
+  .result-card .preview-stage { flex-shrink:100000; }
+  .result-card .warning-details:not([open]) { min-height:auto; }
+  .result-card:has(.warning-details[open]) .preview-stage { min-height:160px; }
+  .result-card:has(#warningDetails:not([hidden])) { max-height:max(calc(100vh - 136px), 756px); }
+  /* 手動コピー欄を開くときはページ全体でスクロールできるようにする。 */
+  .result-card:has(#manualCopy:not([hidden])) { position:static; max-height:none; }
+  .result-card:has(#manualCopy:not([hidden])) .preview-stage { max-height:max(240px, 50vh); }
+  .result-card:has(#manualCopy:not([hidden])) .warning-details { max-height:32vh; }
+}
+
+/* 一括読み込みと設定のダウンロード */
+#orderPanel { margin-bottom:16px; border-block:1px solid var(--line); }
+#orderList li::marker { color:var(--muted); }
+#orderList { max-height:220px; overflow:auto; margin:0; padding-left:32px; font-size:14px; }
+#orderList li { padding-left:8px; border-top:1px solid var(--line); }
+#orderList span { display:inline-block; vertical-align:middle; width:calc(100% - 88px); overflow-wrap:anywhere; }
+#orderList button { width:44px; padding:0; font-size:18px; vertical-align:middle; }
+#orderList span:focus-visible,#orderList button:focus-visible { outline-offset:-3px; }
+#saveDialog { width:min(440px,calc(100vw - 32px)); }
+#saveForm { display:grid; gap:12px; font-size:14px; }
+#saveHeading { margin:0; font-size:18px; }
+#saveDescription,#savePreview { margin:0; font-size:13px; color:var(--muted); line-height:1.6; overflow-wrap:anywhere; }
+#saveName { font-size:16px; min-height:44px; }
+.date-option,.save-actions { display:flex; align-items:center; min-height:44px; gap:8px; }
+.date-option input { width:18px; height:18px; margin:0; accent-color:var(--accent); }
+.save-actions { justify-content:flex-end; margin-top:8px; }
+@media (max-width:520px) {
+  .source-tools { gap:8px; }
+  .source-tools .open-file,.save-actions button { padding-inline:8px; font-size:13px; }
+}

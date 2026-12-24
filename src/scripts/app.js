@@ -152,8 +152,19 @@
    * （エディタから Markdown の原稿をコピーすると、色付けのHTMLが付くことがあるため。その場合は文字を記法として読む）
    */
   function shouldUseRichPaste(html, text) {
-    if (!html || !/<(?:h[1-6]|strong|b|em|i|u|s|del|strike|blockquote|ul|ol|li|table)[\s>]|font-weight:\s*(?:bold|[6-9]00)|text-decoration[^;"']*underline|font-style:\s*italic/i.test(html)) return false;
-    return detectFormat(text) === "text";
+    // Googleドキュメントは、書式が無くても全体を <b id="docs-internal-guid-…"> で包みます。これは書式に数えません。
+    const google = /docs-internal-guid/.test(html);
+    const tags = /<(?:h[1-6]|strong|b(?![^>]*docs-internal-guid)|em|i|u|s|del|strike|blockquote|ul|ol|li|table)[\s>]|mso-list:\s*ignore/i.test(html)
+      // Wordの文書は、ルビ・傍点・画像・リンクだけでも書式に数えます。文字の側には入らず、黙って消えてしまうためです。
+      || (/<[^>]*\bmso-/i.test(html) && /<(?:ruby|img)[\s>]|<a\s[^>]*\bhref=|font-emphasize:\s*(?!none)\w/i.test(html));
+    const styles = /font-weight:\s*(?:bold|[6-9]00)|text-decoration[^;"']*underline|font-style:\s*italic/i.test(html);
+    if (!google && !tags && !styles) return false;
+    // Wordなどの文書のリストは、文字の側では「1.（タブ）項目」のように番号や記号が行頭に入ります。
+    // これを Markdown と読むと見出しや太字まで消えるため、文書からのコピーでは行頭の番号と記号を判定に使いません（「- [ ]」は使う）。
+    // コードとして表示している画面（エディタなど）からのコピーは、太字などのタグがあっても文書とみなしません。
+    const code = !google && /<pre[\s>]|white-space:\s*pre(?!-)/i.test(html);
+    const fromDocument = (tags && !code) || (google && styles);
+    return detectFormat(fromDocument ? text.replace(/^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(?![ \t]|\[[ xX]\])/gm, "") : text) === "text";
   }
 
   // ===== 3. 形式別のサンプル原稿 =====
@@ -767,9 +778,12 @@
       setSourceFeedback(`貼り付けた書式の情報が${formatMegabytes(sizeCheck.actual)}あり、上限10MBを超えたため、文字だけを貼り付けました。書式も使う場合は、設定の「変換オプション」で容量の制限を解除してください。`, true);
       return;
     }
+    const converted = TaltoMarkdown.normalizeHtml(html, { target: "standard" });
     event.preventDefault();
     attached = { kind: "paste", html };
-    el.source.value = text || TaltoMarkdown.htmlToPlainText(TaltoMarkdown.normalizeHtml(html, { target: "standard" }).html, true);
+    // Wordの文字の側には、変更履歴で消した文や、読めない記号（箇条書きの専用フォント）が残ります。
+    // 本文欄を直すとそれが原稿に戻ってしまうため、Wordのときは書式を読み取った結果の文字を入れます。
+    el.source.value = converted.fromWord || !text ? converted.plainText : text;
     el.format.value = "auto";
     updateAttachedNote();
     setSourceFeedback("");

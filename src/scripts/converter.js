@@ -869,11 +869,105 @@
     return finishBlocks(blocks, options, { title: "", warnings, images });
   }
 
+  // ===== 7. HTMLの安全な正規化 =====
+  /** Word独自の指定（mso-…）を含むstyle属性です。Wordは指定の途中でも改行するため、空白を除いて返します。 */
+  const wordStyle = (element) => (element.getAttribute("style") || "").replace(/\s+/g, "");
+
+  /**
+   * WordからコピーしたHTMLから、本文ではないものを外し、件数を変換メモ用に返します。決まりは .docx を開いたときと同じです。
+   * 残すと、コメント（付けた人の名前も入る）や、変更履歴で消したはずの文が、本文に混ざってしまいます。
+   */
+  function removeWordExtras(document) {
+    const counts = new Map();
+    for (const element of document.body.querySelectorAll("*")) {
+      if (!element.isConnected) continue; // 外側の要素と一緒に外し終えたもの
+      const style = wordStyle(element);
+      const label = element.getAttribute("class") === "MsoCommentReference" ? "コメント"
+        : /mso-footnote-id:/.test(style) ? "脚注"
+        : /mso-endnote-id:/.test(style) ? "文末脚注"
+        : /mso-hide:all/.test(style) && element.textContent.trim() ? "隠し文字"
+        : element.matches("del[cite], del[datetime]") && element.textContent.trim() ? "変更履歴で消した文"
+        : /mso-ignore:vglayout/.test(style) && element.querySelector('div[class="shape"]') ? "テキストボックス"
+        : "";
+      if (label) counts.set(label, (counts.get(label) || 0) + 1);
+      if (label || /mso-element:(?:comment|footnote|endnote)-list/.test(style)) element.remove();
+    }
+    return Array.from(counts, ([label, count]) => `${label}${count}件は取り込んでいません。`);
+  }
+
+  /**
+   * WordからコピーしたHTMLのリストを、ul / ol に組み直します。
+   * Wordはリストを、行頭の記号を文字として入れた段落で渡します。記号はWingdingsなどの専用フォントの符号なので、
+   * そのまま読むと英字の「l」などになります。
+   * ol にするのは「1.」の形の番号だけです。①・a)・第1条などは別の番号に変わってしまうため、見たままの文字で残します。
+   * 例: <p style="mso-list:l0 level1 lfo1"><span style="mso-list:Ignore">l   </span>項目</p> → <ul><li>項目</li></ul>
+   */
+  function readWordLists(document, bulletText) {
+    const open = []; // 組み立て中のリスト。外側から順に { level, tag, list, next }
+    for (const mark of document.querySelectorAll("span[style]")) {
+      if (!/mso-list:ignore/i.test(wordStyle(mark))) continue;
+      const paragraph = mark.closest("p, h1, h2, h3, h4, h5, h6");
+      // 記号だけを包む外側の要素も、一緒に取り除きます（フォントの指定はここに付く）。
+      let shell = mark;
+      let styles = wordStyle(mark);
+      while (shell.parentElement && shell.parentElement !== paragraph && shell.parentElement.textContent.trim() === mark.textContent.trim()) {
+        shell = shell.parentElement;
+        styles += `;${wordStyle(shell)}`;
+      }
+      const label = mark.textContent.replace(/\s+/g, " ").trim();
+      const bullet = /wingdings|webdings|font-family:["']?symbol/i.test(styles) || !/[\p{L}\p{N}]/u.test(label) || label === "o";
+      const number = !bullet && /^\d+\.$/.test(label) ? Number.parseInt(label, 10) : null;
+      const heading = paragraph && paragraph.tagName !== "P";
+      if (!paragraph || heading || paragraph.closest("td, th") || (!bullet && number === null)) {
+        shell.replaceWith(!bullet ? `${label} ` : heading ? "" : bulletText);
+        continue;
+      }
+      const tag = bullet ? "ul" : "ol";
+      const level = Number(/mso-list:[^;]*level(\d+)/i.exec(wordStyle(paragraph))?.[1] || 1);
+      // 項目の間の空白と目印のコメントは除きます。残すと、長いリストで毎回たどり直すことになり遅くなります。
+      let before = paragraph.previousSibling;
+      for (; before && (before.nodeType === 8 || (before.nodeType === 3 && !before.nodeValue.trim())); before = paragraph.previousSibling) before.remove();
+      if (!before || before !== open[0]?.list) open.length = 0;
+      while (open.length && open[open.length - 1].level > level) open.pop();
+      let current = open[open.length - 1];
+      if (!current || current.level < level || current.tag !== tag || (number !== null && current.next !== number)) {
+        if (current?.level === level) open.pop();
+        const list = document.createElement(tag);
+        if (number !== null) list.setAttribute("start", String(number));
+        const parent = open[open.length - 1];
+        if (parent) parent.list.lastElementChild.append(list);
+        else paragraph.before(list);
+        current = { level, tag, list, next: number };
+        open.push(current);
+      }
+      shell.remove();
+      const item = document.createElement("li");
+      item.append(...paragraph.childNodes);
+      current.list.append(item);
+      if (number !== null) current.next = number + 1;
+      paragraph.remove();
+    }
+  }
+
+  /**
+   * ul / ol の直下に li 以外があるとき、直前の項目の中へ移します。直前の項目が無ければリストの前に出します。
+   * Googleドキュメントは入れ子のリストをこの形で渡すため、li だけを読むと子の項目が消えてしまいます。
+   * 例: <ul><li>親</li><ul><li>子</li></ul></ul> → <ul><li>親<ul><li>子</li></ul></li></ul>
+   */
+  function adoptListChildren(document) {
+    for (const list of document.querySelectorAll("ul, ol")) {
+      for (const child of Array.from(list.childNodes)) {
+        if (child.nodeType === 1 ? child.tagName === "LI" : child.nodeType !== 3 || !child.nodeValue.trim()) continue;
+        if (child.previousElementSibling) child.previousElementSibling.append(child);
+        else list.before(child);
+      }
+    }
+  }
+
   /**
    * 貼り付けられたHTMLを許可した要素だけに正規化します。
    * script等は除外し、TALTOが扱える見出し・注釈・本文・太字・下線へ絞ります。
    */
-  // ===== 7. HTMLの安全な正規化 =====
   function normalizeHtml(source, options = {}) {
     if (typeof DOMParser === "undefined") throw new Error("HTML変換はブラウザ内で実行してください。");
     const document = new DOMParser().parseFromString(String(source), "text/html");
@@ -891,6 +985,14 @@
     // 行内の要素の中にブロック要素がある場合の判定に使います（img は行内の画像なので含めません）。
     const nestedBlockSelector = "h1,h2,h3,h4,h5,h6,p,div,blockquote,ul,ol,table,pre,section,article,main,hr";
     const standard = isStandard(options);
+    const listMarker = !standard && options.listMarker !== undefined ? String(options.listMarker) : "・ ";
+    // Word・ExcelのHTMLは、文章の途中にも改行と字下げが入ります。HTMLの決まりどおり、空白1つとして読みます。
+    const fromWord = Boolean(document.querySelector('[style*="mso-"], [class^="Mso"]'));
+    if (fromWord) {
+      warnings.push(...removeWordExtras(document));
+      readWordLists(document, listMarker);
+    }
+    adoptListChildren(document);
 
     /**
      * CSSの太さ指定を「太字」「太字を打ち消す」「指定なし」に分けます。
@@ -906,7 +1008,7 @@
     };
 
     const inline = (node) => {
-      if (node.nodeType === 3) return escapeHtml(node.nodeValue || "");
+      if (node.nodeType === 3) return escapeHtml(fromWord ? node.nodeValue.replace(/[ \t\r\n\f]+/g, " ") : node.nodeValue || "");
       if (node.nodeType !== 1) return "";
       const tag = node.tagName.toLowerCase();
       if (droppedTags.includes(tag)) {
@@ -916,7 +1018,8 @@
       if (tag === "br") return "<br>";
       if (tag === "img") {
         const alt = node.getAttribute("alt") || "名称なし";
-        const imageSource = node.getAttribute("src") || "参照先なし";
+        // 文書に埋め込まれた画像は、srcが長い符号やこのPCの中の場所になるため、.docx を開いたときと同じ言葉にします。
+        const imageSource = (node.getAttribute("src") || "参照先なし").replace(/^\s*(?:data|file):[\s\S]*$/i, "文書内の画像");
         images.push({ alt, source: imageSource });
         return `【画像：${escapeHtml(alt)}｜${escapeHtml(imageSource)}】`;
       }
@@ -926,6 +1029,8 @@
       const decoration = `${style.textDecoration || ""} ${style.textDecorationLine || ""}`;
       if (["strong", "b"].includes(tag)) return weight === "normal" ? children : `<strong>${children}</strong>`;
       if (tag === "u") return `<u>${children}</u>`;
+      // Wordはルビの括弧を半角で渡すため、ほかの形式のルビと同じ全角にそろえます。
+      if (fromWord && tag === "rp") return children.replace("(", "（").replace(")", "）");
       // 汎用モードのルビは「本文（よみ）」にする。原稿の側に括弧（rp）があるときは、その括弧をそのまま使う。
       if (standard && tag === "rt") return node.parentElement?.querySelector("rp") || !children.trim() ? children : `（${children.trim()}）`;
       if (["em", "i"].includes(tag)) return standard && style.fontStyle !== "normal" ? `<em>${children}</em>` : children;
@@ -933,6 +1038,8 @@
       if (tag === "code") return standard ? `<code>${children}</code>` : children;
       if (tag === "a") {
         const href = node.getAttribute("href");
+        // Wordの文書の中だけで働くリンク（しおり・目次）は、文字だけを残します。
+        if (fromWord && href?.startsWith("#")) return children;
         return href ? linkMarkup(children, escapeHtml(href), options) : children;
       }
       if (tag === "span") {
@@ -941,10 +1048,18 @@
         if (decoration.includes("underline")) result = `<u>${result}</u>`;
         if (standard && /italic|oblique/.test(style.fontStyle || "")) result = `<em>${result}</em>`;
         if (standard && decoration.includes("line-through")) result = `<s>${result}</s>`;
+        // Wordの傍点は、.docx を開いたときと同じく下線と注記にします。
+        const emphasis = fromWord && /font-emphasize:([a-z]+)/.exec(wordStyle(node))?.[1];
+        if (emphasis && emphasis !== "none" && children.trim()) result = `<u>${result}</u>（傍点：${{ accent: "、", circle: "○" }[emphasis] || "・"}）`;
         return result;
       }
       return children;
     };
+
+    /** Wordの改行のなごりの空白を、行の頭と終わりから除きます。ほかのHTMLはそのまま返します。 */
+    const trimLines = (html) => fromWord ? html.replace(/ *<br> */g, "<br>").replace(/^ +| +$/g, "") : html;
+    const contentOf = (nodes) => trimLines(Array.from(nodes).map(inline).join(""));
+    const listStart = (element) => /^\d+$/.test(element.getAttribute("start") || "") ? Number(element.getAttribute("start")) : 1;
 
     /**
      * 汎用モード：要素の中身を行内のHTMLにします。中の段落どうしは <br> でつなぎ、
@@ -974,7 +1089,7 @@
           output += html;
         }
       }
-      return output.replace(/^(?:\s|<br>)+|(?:\s|<br>)+$/g, "");
+      return trimLines(output).replace(/^(?:\s|<br>)+|(?:\s|<br>)+$/g, "");
     };
 
     /** 汎用モード：ul / ol を、項目の書式と入れ子を保ったリストにします。 */
@@ -983,8 +1098,31 @@
       const items = Array.from(element.children)
         .filter((child) => child.tagName.toLowerCase() === "li")
         .map((item) => `<li>${inlineOf(item)}</li>`);
-      const startValue = tag === "ol" && /^\d+$/.test(element.getAttribute("start") || "") ? Number(element.getAttribute("start")) : 1;
+      const startValue = tag === "ol" ? listStart(element) : 1;
       return `<${tag}${startValue !== 1 ? ` start="${startValue}"` : ""}>${items.join("")}</${tag}>`;
+    };
+
+    /**
+     * TALTO用：リストを「1項目＝1段落」に並べます。入れ子の項目も、親に続く段落にします（Markdownと同じ平らな並び）。
+     */
+    const addListItems = (element) => {
+      let number = listStart(element);
+      for (const item of element.children) {
+        const prefix = element.tagName === "UL" ? listMarker : `${number}. `;
+        number += 1;
+        // 入れ子のリストを境に、項目の文字を前後へ分けます。
+        const parts = [[]];
+        for (const child of item.childNodes) {
+          if (child.nodeType === 1 && /^(?:UL|OL)$/.test(child.tagName)) parts.push(child, []);
+          else parts[parts.length - 1].push(child);
+        }
+        parts.forEach((part, index) => {
+          if (!Array.isArray(part)) return addListItems(part);
+          const content = contentOf(part);
+          if (!content.trim() && parts.length > 1) return;
+          blocks.push(`<p>${index ? bodyContent(content, options) : listItemContent(prefix, content, options)}</p>`);
+        });
+      }
     };
 
     const blocks = [];
@@ -997,7 +1135,7 @@
     const addContainerChildren = (container) => {
       let run = [];
       const flushRun = () => {
-        const content = run.map(inline).join("").replace(/^(?:\s|<br>)+|(?:\s|<br>)+$/g, "");
+        const content = contentOf(run).replace(/^(?:\s|<br>)+|(?:\s|<br>)+$/g, "");
         run = [];
         if (content) blocks.push(`<p>${bodyContent(content, options)}</p>`);
       };
@@ -1032,7 +1170,7 @@
         return;
       }
       if (["h1", "h2", "h3"].includes(tag) || (standard && ["h4", "h5", "h6"].includes(tag))) {
-        const content = Array.from(element.childNodes).map(inline).join("");
+        const content = contentOf(element.childNodes);
         const isFirstHeadingBlock = blocks.length === 0 && !firstTitleHeadingConsumed;
         if (isFirstHeadingBlock && tag === "h1" && options.firstH1AsTitle === true) {
           title = htmlToPlainText(content);
@@ -1047,12 +1185,12 @@
         return;
       }
       if (["h4", "h5", "h6"].includes(tag)) {
-        blocks.push(...headingBlocks(`<p><strong>${Array.from(element.childNodes).map(inline).join("")}</strong></p>`, options));
+        blocks.push(...headingBlocks(`<p><strong>${contentOf(element.childNodes)}</strong></p>`, options));
         warnings.push("H4〜H6は太字の通常段落に変換しました。");
         return;
       }
       if (tag === "blockquote") {
-        const content = standard ? inlineOf(element) : Array.from(element.childNodes).map(inline).join("");
+        const content = standard ? inlineOf(element) : contentOf(element.childNodes);
         blocks.push(`<blockquote>${noteContent(content, options)}</blockquote>`);
         return;
       }
@@ -1060,12 +1198,13 @@
         blocks.push(renderList(element));
         return;
       }
+      // 入れ子の表の行は、内側の表のセルとして読みます（外側の行に混ぜない）。
+      const tableRows = () => Array.from(element.querySelectorAll("tr"))
+        .filter((row) => row.closest("table") === element)
+        .map((row) => Array.from(row.children).filter((cell) => ["th", "td"].includes(cell.tagName.toLowerCase())));
       if (standard && tag === "table") {
-        // 入れ子の表の行は、内側の表のセルとして読みます（外側の行に混ぜない）。
-        const rows = Array.from(element.querySelectorAll("tr"))
-          .filter((row) => row.closest("table") === element)
-          .map((row) => Array.from(row.children)
-            .filter((cell) => ["th", "td"].includes(cell.tagName.toLowerCase()))
+        const rows = tableRows()
+          .map((cells) => cells
             .map((cell) => { const cellTag = cell.tagName.toLowerCase(); return `<${cellTag}>${inlineOf(cell)}</${cellTag}>`; })
             .join(""))
           .filter(Boolean);
@@ -1077,19 +1216,13 @@
         return;
       }
       if (["ul", "ol"].includes(tag)) {
-        const items = Array.from(element.children).filter((child) => child.tagName.toLowerCase() === "li");
-        items.forEach((item, index) => {
-          const prefix = tag === "ul"
-            ? options.listMarker !== undefined ? String(options.listMarker) : "・ "
-            : `${index + 1}. `;
-          blocks.push(`<p>${listItemContent(prefix, Array.from(item.childNodes).map(inline).join(""), options)}</p>`);
-        });
+        addListItems(element);
         warnings.push("HTMLのリストを通常段落に変換しました。");
         return;
       }
       if (tag === "table") {
-        for (const row of element.querySelectorAll("tr")) {
-          const cells = Array.from(row.querySelectorAll(":scope > th, :scope > td")).map((cell) => Array.from(cell.childNodes).map(inline).join(""));
+        for (const row of tableRows()) {
+          const cells = row.map((cell) => contentOf(cell.childNodes));
           if (cells.length) blocks.push(`<p>${bodyContent(cells.join(" ｜ "), options)}</p>`);
         }
         warnings.push("HTMLの表を「｜」区切りの通常段落に変換しました。");
@@ -1107,7 +1240,7 @@
       if (tag === "p" && options.italicAsNote !== false && !standard) {
         const meaningful = Array.from(element.childNodes).filter((child) => child.nodeType === 1 || (child.nodeType === 3 && child.nodeValue.trim()));
         if (meaningful.length === 1 && meaningful[0].nodeType === 1 && ["em", "i"].includes(meaningful[0].tagName.toLowerCase())) {
-          blocks.push(`<blockquote>${noteContent(Array.from(meaningful[0].childNodes).map(inline).join(""), options)}</blockquote>`);
+          blocks.push(`<blockquote>${noteContent(contentOf(meaningful[0].childNodes), options)}</blockquote>`);
           italicNoteBlocks += 1;
           return;
         }
@@ -1117,7 +1250,7 @@
         addContainerChildren(element);
         return;
       }
-      blocks.push(`<p>${bodyContent(Array.from(element.childNodes).map(inline).join(""), options)}</p>`);
+      blocks.push(`<p>${bodyContent(contentOf(element.childNodes), options)}</p>`);
     };
 
     addContainerChildren(document.body);
@@ -1128,7 +1261,7 @@
     if (italicNoteBlocks) warnings.push(`斜体だけで構成された${italicNoteBlocks}段落をTALTOの注釈に変換しました。`);
     if (horizontalRulesRemoved) warnings.push(`HTMLの区切り線を${horizontalRulesRemoved}件削除しました。`);
     if (dropped.size) warnings.push(`安全のため除外したHTML要素: ${[...dropped].join(", ")}`);
-    return finishBlocks(blocks, options, { title, warnings: [...new Set(warnings)], images });
+    return finishBlocks(blocks, options, { title, warnings: [...new Set(warnings)], images, fromWord });
   }
 
   // ===== 8. 形式の自動判定 =====

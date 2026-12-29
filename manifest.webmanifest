@@ -1,0 +1,25 @@
+{
+  "name": "TaltoConv",
+  "short_name": "TaltoConv",
+  "description": "原稿の見出しや太字を保ったまま、コピペ一回で別のエディタへ移せる非公式ツール。原稿は端末の中だけで変換し、外部へ送りません。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

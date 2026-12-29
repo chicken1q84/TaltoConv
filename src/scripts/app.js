@@ -1376,8 +1376,8 @@
       web: "ブラウザで開く版です。スマホ・タブレットはこちらを使い、ホーム画面に追加するとオフラインでも使えます。",
     },
     web: {
-      web: "ブラウザで開く版です。ホーム画面に追加すると、オフラインでも使えます。",
-      offline: "Windows向けのZIP版です。展開した TaltoConv.html を開けば、ネットにつながずに使えます。",
+      web: "ブラウザで開く版です。一度開くと、次からオフラインでも使えます。",
+      offline: "PC向けのZIPです。展開した TaltoConv.html を開けば、ネットにつながずに使えます。",
     },
   };
 
@@ -1395,7 +1395,7 @@
   /** 配布先のURLを画面のリンクへ入れます。未設定のリンクは文字だけにします。 */
   function applyDistributionLinks() {
     const hasBoth = Boolean(distributionLinks.web && distributionLinks.offline);
-    // スマホ・タブレットで開いた Web版では、Windows 向けの ZIP は使えないため選択を出さない。
+    // スマホ・タブレットで開いた Web版では、PC 向けの ZIP は使えないため選択を出さない。
     el.editionChoice.hidden = !hasBoth || (isMobileDevice && currentEdition === "web");
     el.editionNote.hidden = el.editionChoice.hidden;
     for (const link of document.querySelectorAll(".web-version-link")) {
@@ -1444,6 +1444,10 @@
    */
   function registerServiceWorker() {
     if (buildKind !== "web" || !("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol)) return;
+    // v1 は TALTO 用だけでした。設定を変えずに使っていた端末でも、v1 から切り替わったときは貼り付け先を TALTO にして始めます。
+    (async () => {
+      if (!localStorage.getItem(storageKey) && await caches.has("talto-helper-from-v1")) setTarget("talto");
+    })().catch(() => { /* 端末の保存を読めないときは、いつもの初期値で始める */ });
     let reloading = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       // 再読み込みボタンを押した後にだけ再読み込みします。初回登録時の controllerchange では動かしません。
@@ -1460,6 +1464,7 @@
       registration.addEventListener("updatefound", () => watch(registration.installing));
       if (registration.waiting && navigator.serviceWorker.controller) el.updateNotice.hidden = false;
       el.reloadForUpdate.addEventListener("click", () => {
+        if (el.source.value.trim() && !window.confirm("再読み込みすると、今の原稿は消えます。続けますか？")) return;
         reloading = true;
         const waiting = registration.waiting;
         if (waiting) waiting.postMessage({ type: "SKIP_WAITING" });
